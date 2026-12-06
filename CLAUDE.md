@@ -51,7 +51,9 @@ see the [README](README.md#markdown-soft-wrapping-in-the-ide) for how to enable 
   so it does not exist in a plain local build — CI passes it, which is why release-only task wiring cannot be verified by simply running the task locally.
 - A task dependency on the root `build` does **not** reach the subprojects' `build` tasks — `./gradlew build` reaches them by name matching on the command line, `dependsOn("build")` does not —
   and `publishToMavenCentral` depends on no test at all.
-  With `org.gradle.parallel=true` a multimodule release was therefore published, irreversibly, and announced while tests were still running, hence every `publishToMavenCentral` depending on the `build` of every project.
+  With `org.gradle.parallel=true` a multimodule release was therefore announced while tests were still running, hence `jreleaserAnnounce` and every publishing task depending on the `build` of every project.
+  The release itself was not at risk: `com.vanniktech.maven.publish` uploads a release bundle from a build service, at the very end of a build that succeeded, so the `publish…ToMavenCentralRepository` tasks finishing early only staged it locally.
+  A snapshot is different — those same tasks upload it themselves — which is why they are gated and not only the `publishToMavenCentral` lifecycle task depending on them.
   A `--dry-run` of the release command line cannot show this, since it lists the tasks in one valid order whether or not anything enforces it: request a single task and check what comes with it, as `ReleaseOrderingFunctionalTest` does.
 - JReleaser is `compileOnly`, so it reaches the TestKit fixtures only through the `pluginUnderTestOnly` configuration added to `pluginUnderTestMetadata`;
   a fixture applying it by version instead would load it on a classloader the injected conventions cannot see.

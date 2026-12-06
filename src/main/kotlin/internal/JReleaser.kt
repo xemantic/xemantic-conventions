@@ -25,6 +25,7 @@ import org.gradle.kotlin.dsl.configure
 import org.jreleaser.gradle.plugin.JReleaserExtension
 
 private const val PUBLISH_TO_MAVEN_CENTRAL = "publishToMavenCentral"
+private const val TO_MAVEN_CENTRAL_REPOSITORY = "ToMavenCentralRepository"
 private const val BUILD = "build"
 
 /**
@@ -61,13 +62,17 @@ internal fun Project.configureJReleaserConventions(
     config: XemanticConfiguration
 ) {
 
-    // Nothing is published before every module has been built and tested. Publishing depends on
-    // no test by itself, so in a parallel build the artifacts were released - irreversibly, with
-    // automatic release - while tests were still running, those of a module publishing nothing
-    // above all, since no publishing task had any reason to wait for it.
+    // Nothing is uploaded, and so nothing announced, before every module has been built and
+    // tested. No publishing task depends on a test by itself, so in a parallel build the release
+    // was announced while tests were still running - those of a module publishing nothing above
+    // all. A release bundle was safe even so, being uploaded by a build service only once the
+    // whole build has succeeded; a snapshot is not, since the repository tasks upload it
+    // themselves, which is why they are held back as well as the lifecycle task depending on them.
     val conventionsProject = this
     allprojects {
-        tasks.matching { it.name == PUBLISH_TO_MAVEN_CENTRAL }.configureEach {
+        tasks.matching {
+            it.name == PUBLISH_TO_MAVEN_CENTRAL || it.name.endsWith(TO_MAVEN_CENTRAL_REPOSITORY)
+        }.configureEach {
             dependsOn(provider { conventionsProject.buildTasks() })
         }
     }

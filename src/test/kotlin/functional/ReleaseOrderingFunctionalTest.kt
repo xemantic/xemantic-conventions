@@ -62,7 +62,10 @@ class ReleaseOrderingFunctionalTest {
                 base
             }
 
-            tasks.register("publishToMavenCentral")
+            val upload = tasks.register("publishMavenPublicationToMavenCentralRepository")
+            tasks.register("publishToMavenCentral") {
+                dependsOn(upload)
+            }
         """)
         // publishes nothing, so no publishing task has a reason of its own to wait for it
         project.file("library-test/build.gradle.kts", """
@@ -81,10 +84,19 @@ class ReleaseOrderingFunctionalTest {
         val tasks = result.output.lines()
         assert(":library:build SKIPPED" in tasks)
         assert(":library-test:build SKIPPED" in tasks)
-        assert(
-            tasks.indexOf(":library-test:build SKIPPED") <
-                    tasks.indexOf(":library:publishToMavenCentral SKIPPED")
+    }
+
+    @Test
+    fun `should build every module before the task uploading a publication`() {
+        // when
+        val result = project.build(
+            ":library:publishMavenPublicationToMavenCentralRepository", "--dry-run"
         )
+
+        // then
+        val tasks = result.output.lines()
+        assert(":library:build SKIPPED" in tasks)
+        assert(":library-test:build SKIPPED" in tasks)
     }
 
     @Test
