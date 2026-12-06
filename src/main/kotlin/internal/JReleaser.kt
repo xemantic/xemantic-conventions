@@ -25,6 +25,7 @@ import org.gradle.kotlin.dsl.configure
 import org.jreleaser.gradle.plugin.JReleaserExtension
 
 private const val PUBLISH_TO_MAVEN_CENTRAL = "publishToMavenCentral"
+private const val BUILD = "build"
 
 /**
  * The `publishToMavenCentral` tasks of this project and of all its subprojects.
@@ -45,14 +46,39 @@ private fun Project.publishToMavenCentralTasks(): List<TaskProvider<Task>> = all
         )
     }
 
+/**
+ * The `build` tasks of this project and of all its subprojects.
+ *
+ * The root `build` alone is not enough: Gradle does not make it depend on the subprojects' -
+ * `./gradlew build` reaches them by name matching, a task dependency on `build` does not - and
+ * the root of a multimodule build typically has nothing to build or test itself.
+ */
+private fun Project.buildTasks(): List<TaskProvider<Task>> = allprojects
+    .filter { BUILD in it.tasks.names }
+    .map { it.tasks.named(BUILD) }
+
 internal fun Project.configureJReleaserConventions(
     config: XemanticConfiguration
 ) {
 
+    // Nothing is published before every module has been built and tested. Publishing depends on
+    // no test by itself, so in a parallel build the artifacts were released - irreversibly, with
+    // automatic release - while tests were still running, those of a module publishing nothing
+    // above all, since no publishing task had any reason to wait for it.
+    val conventionsProject = this
+    allprojects {
+        tasks.matching { it.name == PUBLISH_TO_MAVEN_CENTRAL }.configureEach {
+            dependsOn(provider { conventionsProject.buildTasks() })
+        }
+    }
+
     tasks.named("jreleaserAnnounce") {
         // resolved lazily, after every project has been evaluated, instead of assuming a
         // `publishToMavenCentral` task in the project JReleaser itself is applied to
-        dependsOn("build", provider { publishToMavenCentralTasks() })
+        dependsOn(
+            provider { buildTasks() },
+            provider { publishToMavenCentralTasks() }
+        )
     }
 
     // we are not releasing with jreleaser, just announcing
