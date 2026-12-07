@@ -77,6 +77,8 @@ In a multimodule build apply the plugin to the root project only.
 The conventions reach the subprojects on their own,
 and `jreleaserAnnounce` waits for the `publishToMavenCentral` task of every module that has one,
 so no aggregate task has to be declared by hand.
+Publishing in turn waits for the `build` of every module, including modules which publish nothing,
+so no snapshot is uploaded and no release announced before all the tests have passed, also in a parallel build.
 
 Dependency versions are not this plugin's concern -
 the [version-catalog-update](https://github.com/littlerobots/version-catalog-update-plugin) plugin

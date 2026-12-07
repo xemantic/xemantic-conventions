@@ -68,12 +68,22 @@ tasks.withType<Test> {
     useJUnitPlatform()
 }
 
+val pluginUnderTestOnly = configurations.create("pluginUnderTestOnly")
+
 dependencies {
     implementation(libs.kotlin.semver)
     compileOnly(libs.jreleaser)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.xemantic.kotlin.test)
     testImplementation(gradleTestKit())
+    pluginUnderTestOnly(libs.jreleaser)
+}
+
+// JReleaser is compileOnly here - a project applies its own - so it is absent from the classpath
+// TestKit injects, and a fixture applying it by version would load it on a classloader the
+// conventions cannot see. Putting it next to the plugin under test covers both.
+tasks.pluginUnderTestMetadata {
+    pluginClasspath.from(pluginUnderTestOnly)
 }
 
 powerAssert {
